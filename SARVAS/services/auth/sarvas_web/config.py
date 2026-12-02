@@ -16,8 +16,8 @@ DEFAULTS: dict = {
         "baseUrl": "http://localhost:8765",
         "sessionHours": 8,
         "dataDir": "./data",
-        "clientDist": "./client/dist",  # "" = API only (page hosted elsewhere)
-        "ssrPort": 8767,  # loopback port of the Node page renderer (client/server.js); 0 = render in the browser
+        "clientDist": "./services/ui/dist",  # "" = API only (page hosted elsewhere)
+        "ssrPort": 8767,  # loopback port of the Node page renderer (services/ui/server.js); 0 = render in the browser
         "extraHosts": [],  # more Host headers to accept, e.g. the backend's own address behind a proxy
     },
     "github": {"clientId": "", "clientSecret": ""},

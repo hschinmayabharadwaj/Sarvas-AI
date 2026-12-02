@@ -50,7 +50,7 @@ def build(config_path: str):
 
 
 def start_renderer(web: dict) -> None:
-    """Start the Node page renderer (client/server.js) next to this server, if it's built."""
+    """Start the Node page renderer (services/ui/server.js) next to this server, if it's built."""
     script = Path(web["clientDist"]).parent / "server.js" if web["clientDist"] else None
     node = shutil.which("node")
     if not web["ssrPort"] or not script or not (script.parent / "dist-ssr").is_dir() or not node:
@@ -67,7 +67,7 @@ def start_renderer(web: dict) -> None:
 
 
 def main(argv: list[str]) -> None:
-    config_path = argv[1] if len(argv) > 1 else os.environ.get("CONFIG_PATH", "../config.json")
+    config_path = argv[1] if len(argv) > 1 else os.environ.get("CONFIG_PATH", "../../config.json")
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)  # request URLs can carry OAuth codes
     install_log_redaction()

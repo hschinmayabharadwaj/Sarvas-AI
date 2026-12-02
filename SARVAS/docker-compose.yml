@@ -83,8 +83,7 @@ services:
     environment: *docker-client
     working_dir: /src
     volumes:  # only what the sandbox image needs -- never .env or secrets
-      - ./agent:/src/agent:ro
-      - ./sandbox:/src/sandbox:ro
+      - ./services/sandbox:/src/services/sandbox:ro
       - ./.dockerignore:/src/.dockerignore:ro
       - sandbox-certs:/certs:ro
       - agent-certs:/agent-certs
@@ -97,7 +96,7 @@ services:
         until docker info >/dev/null 2>&1; do sleep 1; done &&
         cp /certs/client/ca.pem /certs/client/cert.pem /certs/client/key.pem /agent-certs/ &&
         chown 1000:1000 /agent-certs/*.pem && chmod 0400 /agent-certs/key.pem &&
-        docker build -q -f sandbox/Dockerfile -t sarvas-sandbox:latest .
+        docker build -q -f services/sandbox/image/Dockerfile -t sarvas-sandbox:latest .
     depends_on: [sandbox-docker]
     networks: [backend]
 

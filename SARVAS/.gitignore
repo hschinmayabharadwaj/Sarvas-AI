@@ -13,12 +13,12 @@ data/*
 
 # Node (client build)
 node_modules/
-client/dist/
-client/dist-ssr/
+services/ui/dist/
+services/ui/dist-ssr/
 npm-debug.log*
 
 # Python (server)
-server/.venv/
+services/auth/.venv/
 __pycache__/
 .pytest_cache/
 
@@ -33,7 +33,7 @@ data/KILL_SWITCH
 data/web_secret.key
 
 # Go
-agent/bin/
+services/sandbox/bin/
 
 # OS / editors
 .DS_Store

@@ -1,11 +1,23 @@
 # SARVAS architecture and security model
 
+## Current repository and runtime
+
+The current service layout and ownership are described in [MONOREPO.md](MONOREPO.md).
+FastAPI lives in `services/auth`, the Go module in `services/sandbox`, and the React
+application and SSR renderer in `services/ui`. Compose runs separate web and agent
+containers; the Render image combines them. The Go module uses the Modal SDK
+in addition to the standard library. Model implementations include Gemini,
+Ollama, OpenAI-compatible endpoints (including Baseten), and offline simulation.
+Build supports Docker and Modal; availability depends on configured credentials,
+consent and sandbox preflight checks. The original implementation history below
+predates those additions.
+
 ## Starting point (audit, before this change)
 
 | Area | What existed | Kept / changed |
 |---|---|---|
-| `server/` (FastAPI) | GitHub App OAuth sign-in, encrypted sessions, CSRF/Origin/Host checks, README add/delete with an exact-diff preview → PR, audit log, rate limits, kill switch | **Kept unchanged** (README flow, API contract). The repo page now also opens for read-only users, because Ask/Build don't need write access. README changes still require it |
-| `agent/` (Go, stdlib only) | agent-service (README draft/check), and a full **plan → approve → implement → approve → PR** pipeline with a hardened Docker sandbox, guardrails and a GitHub App client. **Only reachable from the terminal** (`agent-cli`) | **Reused** as the Build engine behind new agent-service endpoints |
+| `services/auth/` (FastAPI) | GitHub App OAuth sign-in, encrypted sessions, CSRF/Origin/Host checks, README add/delete with an exact-diff preview → PR, audit log, rate limits, kill switch | **Kept unchanged** (README flow, API contract). The repo page now also opens for read-only users, because Ask/Build don't need write access. README changes still require it |
+| `services/sandbox/` (Go, stdlib only) | agent-service (README draft/check), and a full **plan → approve → implement → approve → PR** pipeline with a hardened Docker sandbox, guardrails and a GitHub App client. **Only reachable from the terminal** (`agent-cli`) | **Reused** as the Build engine behind new agent-service endpoints |
 | AI | Gemini or offline `sim` | Added self-hosted **Ollama** and an explicit consent switch for sending code to a remote provider |
 | Repository understanding | Root file names only | Added a **local index** (checkout + SQLite FTS5) with an architecture/dependency overview |
 | Roles | Login allowlist only | Added **requester / engineer / admin** |
@@ -64,22 +76,22 @@ sign in (GitHub App OAuth, user-to-server token, encrypted at rest)
 
 | Control | Where |
 |---|---|
-| Roles. Engineer powers need the role **and** GitHub push access to that repository | `server/sarvas_web/rbac.py` |
+| Roles. Engineer powers need the role **and** GitHub push access to that repository | `services/auth/sarvas_web/rbac.py` |
 | Requesters can approve only their own **low-risk** plans; medium risk needs an engineer; high risk is declined by the pipeline | `rbac.py`, `pipeline.plan` |
 | Task visibility: the requester, or engineers with push on that repo. Access is re-verified with GitHub on every view, and losing access hides the task | `workflows.load_task` |
-| Agent's GitHub client: allowlist of 8 REST calls. Merge, reviews, branch-protection edits etc. are refused before any request is sent | `agent/internal/github` |
+| Agent's GitHub client: allowlist of 8 REST calls. Merge, reviews, branch-protection edits etc. are refused before any request is sent | `services/sandbox/internal/github` |
 | Installation lookup per repository; tokens cached per `owner/name` and scoped to one repo with `contents` + `pull_requests` write only | `github.RepoToken` |
 | PRs only against branches protected by a pull-request rule (classic protection or rulesets); on by default | `pipeline.createPR` |
 | The PR is authored by the App bot; engineers are requested as reviewers; the requester's name is neutralized (no @-ping) | `pipeline.PRBody` |
 | Remote model gets repository code only with `ai.sendCodeToProvider=true`. Enforced in **both** services; disclosed on the dashboard and on every answer | `config.AI.CodeAllowed`, `workflows.disclosure` |
 | Index never contains protected paths (`.env*`, keys, `secrets/`…), symlinks, binaries or vendored dirs; secret-looking values are redacted | `indexer.py` |
-| Git runs with hooks off, `protocol.allow=never` except https, symlinks checked out as plain files, credentials only via `GIT_CONFIG_*` env (never argv, URL or `.git/config`); git errors scrubbed of tokens | `indexer._git`, `agent/internal/gitops` |
+| Git runs with hooks off, `protocol.allow=never` except https, symlinks checked out as plain files, credentials only via `GIT_CONFIG_*` env (never argv, URL or `.git/config`); git errors scrubbed of tokens | `indexer._git`, `services/sandbox/internal/gitops` |
 | Per-repository directories and databases (`<owner>/<repo>/index.db`); names validated against path traversal | `indexer.RepoIndex` |
 | Answers: citations must point inside the excerpts the model was given; weak retrieval never reaches the model | `workflows.ask` |
 | Log filter redacts GitHub tokens, API keys and `Bearer`/`basic` credentials; httpx request logging off; no access log | `server.RedactSecrets` |
 | Audit trail: sign-ins, questions (first 200 chars), index runs, task creation, every status change, plan/diff decisions (with diff SHA-256), refused decisions, PR URLs, kill switch. Admins see everyone's | `store.record`, Admin page |
 | Kill switch shared by both services: blocks new tasks, approvals and pipeline steps | `control/KILL_SWITCH` |
-| Compose: non-root, read-only root filesystems, all capabilities dropped, `no-new-privileges`; web bound to 127.0.0.1 by default; the sandbox image is built from `agent/` + `sandbox/` only | `docker-compose.yml` |
+| Compose: non-root, read-only root filesystems, all capabilities dropped, `no-new-privileges`; web bound to 127.0.0.1 by default; the sandbox image is built from `services/sandbox/` only | `docker-compose.yml` |
 
 ## What leaves your infrastructure
 
@@ -96,12 +108,12 @@ sign in (GitHub App OAuth, user-to-server token, encrypted at rest)
 
 | Area | Tests |
 |---|---|
-| Authentication | OAuth state/CSRF/Origin/Host checks, session rotation, token revocation, login allowlist (`server/tests/test_app.py`, existing) |
+| Authentication | OAuth state/CSRF/Origin/Host checks, session rotation, token revocation, login allowlist (`services/auth/tests/test_app.py`, existing) |
 | Dashboard | identity, verified-only emails, orgs, role, disclosure; email permission not granted (`test_workflows.py`) |
 | Indexing | full index; secrets/protected files excluded and redacted; incremental update (changed + deleted files); unchanged short-circuit; results re-read from current files; symlinks not followed |
 | Repository isolation | separate directories/DBs per `owner/name`; no cross-repo hits; traversal names and malicious branch names rejected; users without GitHub access refused; tasks hidden from other users and after access is revoked |
 | Out-of-context requests | unrelated and vague questions answered honestly **without** calling the model; model "not answerable"; ungrounded answers withheld; fabricated citations dropped; index refreshed after a push |
-| Coding workflow | full task lifecycle over HTTP against the real Go service with a real git origin and fake sandbox (`agent/internal/service/tasks_test.go`); acceptance criteria merged; clarification creates a new task; lost tasks after restart; Build unavailable / kill switch |
+| Coding workflow | full task lifecycle over HTTP against the real Go service with a real git origin and fake sandbox (`services/sandbox/internal/service/tasks_test.go`); acceptance criteria merged; clarification creates a new task; lost tasks after restart; Build unavailable / kill switch |
 | PR creation | exact approved diff pushed; unprotected base branch refused; PR body has task, criteria, files, test results, risks, limitations; reviewers requested (`pipeline_test.go`) |
 | Approval permissions | RBAC matrix; requester can't approve medium risk; engineer needs push; outsiders can't decide; admin-only audit and kill switch; refused decisions audited |
 | Agent can't merge/approve | merge, review, protection and traversal calls refused before sending (`github_test.go`) |

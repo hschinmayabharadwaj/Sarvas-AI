@@ -1,4 +1,4 @@
-// SSR renderer. FastAPI (server/sarvas_web) starts it and forwards page requests to it on
+// SSR renderer. FastAPI (services/auth/sarvas_web) starts it and forwards page requests to it on
 // loopback; it never faces the internet. Needs `npm run build` (dist/ and dist-ssr/).
 import { readFileSync } from 'node:fs';
 import http from 'node:http';

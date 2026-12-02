@@ -1590,7 +1590,7 @@ Actually I should check `git diff` on compute-stack.ts to review precisely what 
  slack-coding-agent/dashboard/src/App.js            |  24 +++
  .../dashboard/src/components/TaskDetail.js         |   9 ++
  .../dashboard/src/components/TaskList.js           |  19 +++
- slack-coding-agent/dashboard/src/services/api.js   |  12 +-
+ slack-coding-agent/dashboard/src/services/auth.js   |  12 +-
  slack-coding-agent/deploy.sh                       | 101 +++++-------
  slack-coding-agent/infrastructure/bin/infra.ts     |  11 +-
  .../lambda/dashboard_api/dashboard.py              |  56 ++++++-
@@ -3373,7 +3373,7 @@ Now construct the summary following the template exactly:
 - infrastructure/lib/api-stack.ts: HTTP API + DashboardSite lambda + DashboardUrl output (`httpApi.url ?? ''`).
 - infrastructure/lambda/dashboard_api/site.py + infra + lambda dashboard.py (in sync); spa/ dir built.
 - src/slackagent/* (fargate_sandbox.py, fargate_entry.py, worker_aws_v2.py, dynamo_db.py).
-- dashboard/src/* (App.js, App.css, TaskList.js, TaskDetail.js, services/api.js).
+- dashboard/src/* (App.js, App.css, TaskList.js, TaskDetail.js, services/auth.js).
 - tests/test_site.py, test_fargate_sandbox.py, test_worker_aws_v2.py, test_dashboard_api.py.
 - deploy.sh, infrastructure/package.json (build:spa), .env.aws.template, SUPPORT-CASES.md.
 - cdk-outputs.json — written by deploy (check for SlackAgentApi.DashboardUrl).

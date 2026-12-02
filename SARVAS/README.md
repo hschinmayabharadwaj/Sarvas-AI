@@ -49,6 +49,9 @@ Open the address you configured (default <http://localhost:8765>). See
 [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md) for the GitHub App settings,
 upgrades, backups, troubleshooting and how to revoke access.
 
+See [monorepo boundaries and development](docs/MONOREPO.md) and the
+[Bifrost assessment](docs/BIFROST_ASSESSMENT.md).
+
 ## How it fits together
 
 ```
@@ -72,12 +75,12 @@ upgrades, backups, troubleshooting and how to revoke access.
 
 | Part | Stack |
 |---|---|
-| `client/` | React 19 + Vite, server-rendered: FastAPI forwards each page request to a small Node renderer (`client/server.js`, loopback only), which fetches the session and page data from the API and returns the HTML; the browser then hydrates it. If the renderer is down or Node isn't installed, pages render in the browser instead. No UI library, strict CSP, and model output is never rendered as HTML |
-| `server/` | Python 3.12, FastAPI, httpx, cryptography, stdlib `sqlite3` (FTS5 for the index) |
-| `agent/` | Go, **standard library only**: AI providers, guardrails, GitHub App client, sandbox, pipeline |
-| `sandbox/` | The sandbox image (agent-runner plus git; add your repositories' toolchains) |
+| `services/ui/` | React 19 + Vite, server-rendered: FastAPI forwards each page request to a small Node renderer (`services/ui/server.js`, loopback only), which fetches the session and page data from the API and returns the HTML; the browser then hydrates it. If the renderer is down or Node isn't installed, pages render in the browser instead. No UI library, strict CSP, and model output is never rendered as HTML |
+| `services/auth/` | Python 3.12, FastAPI, httpx, cryptography, stdlib `sqlite3` (FTS5 for the index) |
+| `services/sandbox/` | Go (Modal SDK for hosted sandboxes): AI providers, guardrails, GitHub App client, sandbox, pipeline |
+| `services/sandbox/image/` | The sandbox image (agent-runner plus git; add your repositories' toolchains) |
 | `deploy/compose/`, `docker-compose.yml` | Self-hosted stack |
-| `deploy/render/`, `client/vercel.json` | Free hosted demo (no Build tasks) |
+| `deploy/render/`, `services/ui/vercel.json` | Free hosted demo (no Build tasks) |
 
 ## Roles
 
@@ -114,7 +117,7 @@ ends as a pull request on the demo repo, so close or reset them from time to tim
 ## Run from source
 
 Prerequisites: Python 3.12 with [uv](https://docs.astral.sh/uv/), Node.js 22+,
-Go 1.23+, git 2.31+. Docker is needed only for Build tasks and `agent-cli`.
+Go 1.25+, git 2.31+. Docker is needed only for Build tasks and `agent-cli`.
 
 ```bash
 cp config.example.json config.json
@@ -123,7 +126,7 @@ make install && make run          # agent-service + FastAPI (+ page renderer) on
 ```
 
 For hot reload, run `make run-service` and `make run-web`, then
-`npm --prefix client run dev`. Set `web.baseUrl` and the App callback to
+`npm --prefix services/ui run dev`. Set `web.baseUrl` and the App callback to
 `http://localhost:5173`. The Vite dev server renders in the browser; server
 rendering needs `npm run build` (FastAPI then starts the renderer on port
 `web.ssrPort`, 8767; set it to 0 to turn server rendering off).
@@ -132,8 +135,8 @@ rendering needs `npm run build` (FastAPI then starts the renderer on port
 
 ```bash
 make sandbox-image
-./agent/bin/agent-cli -config config.json -repo ./my-project -task "add a --version flag"
-./agent/bin/agent-cli -config config.json -repo owner/name  -task "fix the README typo"   # needs github.appId etc.
+./services/sandbox/bin/agent-cli -config config.json -repo ./my-project -task "add a --version flag"
+./services/sandbox/bin/agent-cli -config config.json -repo owner/name  -task "fix the README typo"   # needs github.appId etc.
 ```
 
 ## Deploy free: page on Vercel, backend on Render
@@ -150,8 +153,8 @@ The browser talks only to the Vercel address. Vercel serves the static files
    `SARVAS_ALLOWED_USERS`, and optionally `SARVAS_ENGINEERS`,
    `SARVAS_ADMINS` and `AI_SEND_CODE=true`. Without `AI_SEND_CODE=true`, Ask
    stays off with Gemini.
-2. **Vercel:** point the three rewrites in `client/vercel.json` at your Render
-   address, then import the repo with Root Directory `SARVAS/client`.
+2. **Vercel:** point the three rewrites in `services/ui/vercel.json` at your Render
+   address, then import the repo with Root Directory `SARVAS/services/ui`.
 3. **GitHub App** callback: `https://<your-vercel-address>/auth/callback`.
 
 Limits: Render has no Docker, so **Build tasks are off** there. The free
@@ -173,18 +176,20 @@ repositories on disk, a fake GitHub API, a fake sandbox and fake models. See
 
 ## Layout
 
-```
+```text
 SARVAS/
-  client/                 React page (src/pages: Dashboard, Repo [Ask/Build/README], Task, Tasks, Admin, …)
-  server/sarvas_web/      FastAPI: app.py (auth, README flow), workflows.py (dashboard, Ask, tasks, admin),
-                          indexer.py (local index), rbac.py, store.py, github.py, crypto.py
-  agent/                  Go: cmd/{agent-service,agent-runner,agent-cli},
-                          internal/{ai,config,guards,gitops,github,pipeline,runner,sandbox,service}
-  sandbox/                sandbox image
-  deploy/compose/         Compose Dockerfiles + config;  docker-compose.yml at the top level
-  deploy/render/          Render image and config
-  scripts/setup.py        guided setup + validation
-  docs/                   SELF_HOSTING.md, ARCHITECTURE.md
+  services/
+    ui/                   React app and Node SSR renderer
+    auth/                 FastAPI backend, authentication, workflows and index
+    migration/            Empty for now
+    sandbox/              Go pipeline, service, CLI and runner
+      image/              Sandbox Dockerfile
+  Liquibase/              Empty for now
+  libs/                   Empty for now
+  openbaw/                Empty for now
+  deploy/                 Compose and Render images and config
+  scripts/                Setup and validation
+  docs/                   Architecture, operations and Bifrost assessment
 ```
 
 ## License
