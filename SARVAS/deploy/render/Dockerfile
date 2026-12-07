@@ -1,6 +1,6 @@
 # SARVAS on Render (free web service): FastAPI + Go agent-service + the Node page renderer.
 # Vercel serves the static files (scripts, images, video) and forwards pages, /api and
-# /auth here (see client/vercel.json), so pages are rendered on this server.
+# /auth here (see services/ui/vercel.json), so pages are rendered on this server.
 #
 # Render settings: Root Directory = SARVAS, Dockerfile Path = deploy/render/Dockerfile,
 # Docker Build Context = . (the SARVAS folder). Local check:
@@ -9,15 +9,15 @@
 # --- Go agent-service (static binary; the Modal Go SDK is the only non-stdlib dep)
 FROM golang:1.25-bookworm AS agent
 WORKDIR /src
-COPY agent/ ./
+COPY services/sandbox/ ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/agent-service ./cmd/agent-service
 
 # --- React page: browser bundle (dist/) and server-render bundle (dist-ssr/)
 FROM node:22-bookworm-slim AS client
 WORKDIR /src
-COPY client/package.json client/package-lock.json ./
+COPY services/ui/package.json services/ui/package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY client/ ./
+COPY services/ui/ ./
 RUN npm run build
 
 # --- Runtime: FastAPI + agent-service + page renderer, as a non-root user
@@ -28,9 +28,9 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends git ca-certificates libstdc++6 \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY server/requirements.txt ./
+COPY services/auth/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
-COPY server/sarvas_web ./sarvas_web
+COPY services/auth/sarvas_web ./sarvas_web
 COPY --from=agent /out/agent-service ./bin/agent-service
 COPY --from=client /usr/local/bin/node /usr/local/bin/node
 COPY --from=client /src/dist ./client/dist

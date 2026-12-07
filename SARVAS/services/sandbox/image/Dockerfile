@@ -1,6 +1,6 @@
 # Sandbox image: the Go agent-runner plus tools for running repository checks.
 #
-#   docker build -f sandbox/Dockerfile -t sarvas-sandbox:latest .   (from the SARVAS folder)
+#   docker build -f services/sandbox/image/Dockerfile -t sarvas-sandbox:latest .   (from the SARVAS folder)
 #
 # The pipeline starts one throwaway container per agent run or check with a
 # read-only root filesystem, all capabilities dropped, resource limits and
@@ -9,8 +9,8 @@
 
 FROM golang:1.25-bookworm AS build
 WORKDIR /src
-COPY agent/go.mod ./
-COPY agent/ ./
+COPY services/sandbox/go.mod ./
+COPY services/sandbox/ ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/agent-runner ./cmd/agent-runner
 
 FROM debian:bookworm-slim

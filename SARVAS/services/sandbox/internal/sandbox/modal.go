@@ -8,7 +8,7 @@
 //     git diff plus /io/output.json ever come back. The host keeps .git and
 //     applies the patch, so a sandbox can never rewrite history.
 //   - The image is a *named* Modal image published once from
-//     sandbox/Dockerfile (see docs/SELF_HOSTING.md), looked up with
+//     services/sandbox/image/Dockerfile (see docs/SELF_HOSTING.md), looked up with
 //     Images.FromName. Nothing is built per task.
 //   - RunChecks always runs with BlockNetwork=true.
 //   - RunAgent cannot reach a local model server, so a sim provider (or a

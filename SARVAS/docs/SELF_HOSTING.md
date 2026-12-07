@@ -169,11 +169,11 @@ AI_API_KEY=...
 AI_SEND_CODE=true                    # required: remote providers need consent
 ```
 
-Publish the sandbox image **once** from `sandbox/Dockerfile` as a named Modal
+Publish the sandbox image **once** from `services/sandbox/image/Dockerfile` as a named Modal
 image (nothing is built per task; each Build looks it up with
 `Images.FromName`):
 
-Run it from the SARVAS folder (the Dockerfile copies `agent/`), with
+Run it from the SARVAS folder (the Dockerfile copies `services/sandbox/`), with
 `MODAL_TOKEN_ID`/`MODAL_TOKEN_SECRET` in your environment or after
 `modal token new`. Re-run it whenever the agent code changes.
 
@@ -182,7 +182,7 @@ pip install modal
 python - <<'EOF'
 import modal
 app = modal.App.lookup("sarvas-agent", create_if_missing=True)
-img = modal.Image.from_dockerfile("sandbox/Dockerfile", context_dir=".")
+img = modal.Image.from_dockerfile("services/sandbox/image/Dockerfile", context_dir=".")
 img.build(app)                # publish() needs a built image
 img.publish("sarvas-sandbox")
 EOF
@@ -234,7 +234,7 @@ substituted from the environment).
 | `AI_BASE_URL`, `AI_API_KEY` | Only for `openai`: the API root up to `/v1` and its key. Baseten `https://inference.baseten.co/v1`, Fireworks `https://api.fireworks.ai/inference/v1`, Modal: the `/v1` URL of your vLLM web endpoint |
 | `AI_SEND_CODE` | `true` authorizes sending repository code (Ask excerpts, Build files) to a **remote** provider. Off by default; never needed for Ollama. `openai` counts as remote |
 | `SANDBOX_BACKEND` | `docker` (default) or `modal` (Modal Sandboxes, for hosts without Docker) |
-| `SANDBOX_MODAL_IMAGE` | Named Modal image published once from `sandbox/Dockerfile` (default `sarvas-sandbox`) |
+| `SANDBOX_MODAL_IMAGE` | Named Modal image published once from `services/sandbox/image/Dockerfile` (default `sarvas-sandbox`) |
 | `SANDBOX_MAX_BUILDS_PER_USER_PER_DAY` | Per-user daily Build limit, rolling 24h (default `10`, `0` = unlimited) |
 | `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET` | Modal API tokens, environment only; needed only with `SANDBOX_BACKEND=modal` |
 | `SARVAS_DATA_DIR` | Host directory for all state (default `./data`) |
@@ -246,7 +246,7 @@ In `deploy/compose/config.json`:
   `{"lintCommand": "npm run lint", "testCommand": "npm test",
   "extraDenyPaths": ["migrations/**"], "maxFiles": 10, "maxLines": 300}`.
   Checks run in the sandbox without network, so add the toolchains they need
-  to `sandbox/Dockerfile`. For example, `apt-get install nodejs npm` or
+  to `services/sandbox/image/Dockerfile`. For example, `apt-get install nodejs npm` or
   `python3-pytest`. Dependencies must be vendored or installable offline.
 - **Limits.** `security.maxQuestionsPerHour`, `maxTasksPerHour`, `maxFiles`,
   `maxChangedLines`, `protectedPaths`, and `agent.*` timeouts and token

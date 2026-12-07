@@ -1,30 +1,43 @@
 # SARVAS: Go agent + FastAPI backend + React web page.
 CONFIG ?= config.json
-PY := server/.venv/bin/python
+PY := services/auth/.venv/bin/python
 
-# Load secrets from .env (if present) into the environment of every recipe.
+# Runtime commands need local settings; builds and tests must not inherit .env.
+ifneq ($(filter run run-service run-web up,$(MAKECMDGOALS)),)
 -include .env
 export
+endif
 
-.PHONY: install build test lint run run-service run-web sandbox-image setup check up down clean
+.PHONY: install build build-agent build-web test test-agent test-api test-web lint run run-service run-web sandbox-image setup check up down clean
 
 install:
-	uv venv --allow-existing --python 3.12 server/.venv
-	uv pip install --python $(PY) -r server/requirements-dev.txt
-	cd client && npm ci --no-audit --no-fund
+	uv venv --allow-existing --python 3.12 services/auth/.venv
+	uv pip install --python $(PY) -r services/auth/requirements-dev.txt
+	cd services/ui && npm ci --no-audit --no-fund
 
-build:
-	cd agent && CGO_ENABLED=0 go build -trimpath -o bin/ ./cmd/...
-	cd client && npm run build
+build: build-agent build-web
 
-test:
-	cd agent && go vet ./... && go test ./...
-	cd server && .venv/bin/python -m pytest -q tests
-	cd client && npm run build
+build-agent:
+	cd services/sandbox && CGO_ENABLED=0 go build -trimpath -o bin/ ./cmd/...
+
+build-web:
+	cd services/ui && npm run build
+
+test: test-agent test-api test-web
+
+test-agent:
+	cd services/sandbox && go vet ./... && go test ./...
+
+test-api:
+	cd services/auth && .venv/bin/python -m pytest -q tests
+
+test-web:
+	cd services/ui && node --test src/routes.test.mjs src/lib/help.test.mjs
+	cd services/ui && npm run build
 
 lint:
-	cd agent && test -z "$$(gofmt -l .)" && go vet ./...
-	cd server && .venv/bin/ruff check . ../scripts && .venv/bin/mypy
+	cd services/sandbox && test -z "$$(gofmt -l .)" && go vet ./...
+	cd services/auth && .venv/bin/python -m ruff check . ../../scripts && .venv/bin/python -m mypy
 
 # --- Docker Compose (self-hosting)
 setup:
@@ -40,20 +53,20 @@ down:
 	docker compose --profile local-ai down
 
 sandbox-image:
-	docker build -f sandbox/Dockerfile -t sarvas-sandbox:latest .
+	docker build -f services/sandbox/image/Dockerfile -t sarvas-sandbox:latest .
 
-run-service: build
-	./agent/bin/agent-service -config $(CONFIG)
+run-service: build-agent
+	./services/sandbox/bin/agent-service -config $(CONFIG)
 
 run-web:
-	cd server && .venv/bin/python -m sarvas_web ../$(CONFIG)
+	cd services/auth && .venv/bin/python -m sarvas_web $(abspath $(CONFIG))
 
 # Runs both; Ctrl-C stops both.
 run: build
 	@trap 'kill 0' INT TERM; \
-	./agent/bin/agent-service -config $(CONFIG) & \
-	(cd server && .venv/bin/python -m sarvas_web ../$(CONFIG)) & \
+	./services/sandbox/bin/agent-service -config $(CONFIG) & \
+	(cd services/auth && .venv/bin/python -m sarvas_web $(abspath $(CONFIG))) & \
 	wait
 
 clean:
-	rm -rf agent/bin client/dist
+	rm -rf services/sandbox/bin services/ui/dist services/ui/dist-ssr

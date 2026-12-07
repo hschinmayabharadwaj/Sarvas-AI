@@ -10,9 +10,9 @@ docs/
 
 # Build outputs and dependencies (rebuilt inside the image)
 **/node_modules/
-client/dist/
-client/dist-ssr/
-agent/bin/
-server/.venv/
+services/ui/dist/
+services/ui/dist-ssr/
+services/sandbox/bin/
+services/auth/.venv/
 **/__pycache__/
 **/.pytest_cache/

@@ -1,4 +1,4 @@
-// Run: node --test client/src/lib/help.test.mjs
+// Run: node --test services/ui/src/lib/help.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { answerHelp } from './help.js';

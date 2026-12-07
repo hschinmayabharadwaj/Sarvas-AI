@@ -1,4 +1,4 @@
-// The project logo (client/public/logo.png, from SARVAS/logo.jpeg).
+// The project logo (services/ui/public/logo.png, from SARVAS/logo.jpeg).
 export default function Logo({ className = 'size-7' }) {
   return <img src="/logo.png" alt="" width="28" height="28" className={`${className} rounded-md`} />;
 }

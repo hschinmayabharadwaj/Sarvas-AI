@@ -106,7 +106,7 @@ type Docker struct {
 type Sandbox struct {
 	Backend string `json:"backend"` // "docker" | "modal"
 	// ModalImage is the named Modal image (published once from
-	// sandbox/Dockerfile, never built per task) used by the modal backend.
+	// services/sandbox/image/Dockerfile, never built per task) used by the modal backend.
 	ModalImage string `json:"modalImage"`
 	// MaxBuildsPerUserPerDay caps Build tasks per requester per rolling 24h
 	// (0 = unlimited). Modal and hosted AI APIs bill per use.
